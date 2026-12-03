@@ -1,6 +1,6 @@
 ---
 name: design-a-type
-description: Decide how a kind of record should live in a person's Marfa instance, whether as a type it already has, a shared family, a type that extends one, or a new type under user.*, and draft that type with the least change. Use when someone wants to keep a new kind of thing in Marfa, asks which type to use, or when no existing type fits what they want to save.
+description: Decide how a kind of record should live in a person's Marfa instance, whether as a type it already has, a shared family, a type that extends one, a new type under user.*, or rows in a table, and draft that type with the least change. Use when someone wants to keep a new kind of thing in Marfa, asks which type to use, or when no existing type fits what they want to save.
 ---
 
 # Design a type
@@ -11,6 +11,7 @@ Read these pages before you draft anything, and follow them where they disagree 
 
 - [Items and types](https://docs.marfa.so/build/items-and-types)
 - [Edges](https://docs.marfa.so/build/edges)
+- [Tables](https://docs.marfa.so/build/tables)
 - [Define a type](https://docs.marfa.so/build/define-a-type)
 - [Type definition](https://docs.marfa.so/catalog/type-definition)
 - [Types](https://docs.marfa.so/catalog/types)
@@ -33,7 +34,14 @@ Go down this list and stop at the first that works:
 
 Do not set `compatible_with`. Marfa refuses that key. When an existing type is close but not exact, prefer it or extend it. Every new type is one more thing for apps and the person to understand.
 
-## 3. Put each piece of information in the right place
+## 3. Decide between an item and a row
+
+Ask: **would someone open, tag or connect it with edges on its own, or want its versions?** If yes, it is an item. A row has none of those, though search still finds a row when its table marks the column searchable. If it is one of many small records under one heading, such as the bottles in a wine cellar or the lines of a budget, make it a row of a table instead: a table that a type declares, or a `core.table` item whose columns the person chooses. [Tables](https://docs.marfa.so/build/tables) says how.
+
+- Keep long text, such as a call's notes, in an item, and let the row point at it through a column of type `item`. A row holds at most 64 KiB of values.
+- Some data is better kept outside Marfa. Marfa filters, sorts, totals and groups rows, and has no joins or formulas, so a large analytic dataset that needs them belongs in a tool built for it. So does a table that outgrows the limits: a grouped read refuses more than 100,000 selected rows or more than 1,000 groups, and a device that keeps a working copy holds a table whole or not at all. Say so, and offer to keep a summary or a link in Marfa.
+
+## 4. Put each piece of information in the right place
 
 - **A property** is part of what the item is, and every app reading the type should understand it, such as a due date or a URL.
 - **A tag** is the person's own label, with no shape. Use one they name. Do not invent a set.
@@ -41,16 +49,16 @@ Do not set `compatible_with`. Marfa refuses that key. When an existing type is c
 - **When something happened** goes in the item's own `occurred_at`, not a new date property.
 - Do not declare a property named like a field every item has, such as `source`, `state` or `version`. [Type definition](https://docs.marfa.so/catalog/type-definition) lists the reserved names.
 
-## 4. Name it and place it
+## 5. Name it and place it
 
 - A person's own type goes under `user.*`, as in `user.recipe`. Never `core`, `system` or `marfa`.
-- `app.*` is an app's hidden machinery, never data a person would call theirs. It takes no guidance. Do not put a person's records there.
+- `app.*` is an app's hidden state only: its items stay out of lists, search and views, so it is never data a person would call theirs. It takes no guidance. Do not put a person's records there. An app's visible types arrive in a plugin, under a root of its own.
 - A connector's type names the core type its rows read as, such as a task, as its `parent`, and adds only that connector's own fields.
 - Name the type with a singular noun and fields in `snake_case`: `user.wine_tasting`, with `tasted_at` and `rating`.
 - Reuse the field names the core types use for the same meaning, such as `title`, `body`, `url`, `due_at` and `notes`, so apps recognize them.
 - Display hints (the field that names an item, the field that holds its Markdown, and an icon) are part of a type definition. [Type definition](https://docs.marfa.so/catalog/type-definition) says which names Marfa accepts. `marfa_save_type` does not take `display_hints`.
 
-## 5. Show the definition, then register it
+## 6. Show the definition, then register it
 
 Show the person the definition as JSON, with a sentence on why you chose each field and why an existing type did not fit. Register it only after they agree.
 
