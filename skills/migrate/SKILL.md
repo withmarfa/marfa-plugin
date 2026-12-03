@@ -1,6 +1,6 @@
 ---
 name: migrate
-description: Bring a person's existing records into their Marfa. For each source, decide who owns the data afterwards, then choose a Marfa plugin's connector, a synced folder or a one-time import, and show the plan before the first sync. Use when someone wants to move notes, tasks, issues, files or other records from another app, a service or a directory into Marfa.
+description: Bring a person's existing records into their Marfa. For each source, decide who owns the data afterwards, then choose a Marfa plugin's connector, a synced folder or a one-time import, and show the plan before the first sync or import. Use when someone wants to move notes, tasks, issues, files or other records from another app, a service, a directory or a file into Marfa.
 ---
 
 # Migrate into Marfa
@@ -42,20 +42,20 @@ Rules that hold on every route:
 
 ### Import a file
 
-`marfa items import` writes a file's records as items of one type, and `marfa rows import` writes them as rows of a table, or of a new table. They read CSV, TSV, JSON, JSON Lines and Excel `.xlsx`. Read each command's `--help` for its options. Choose item or row first, as `design-a-type` says.
+`marfa items import` writes a file's records as items of one type, and `marfa rows import` writes them as rows of a table, or of a new table. [Import a spreadsheet into a table](https://docs.marfa.so/use/import-a-spreadsheet), [Import a file as items](https://docs.marfa.so/use/import-items-from-a-file), [Export rows or items to a spreadsheet](https://docs.marfa.so/use/export-to-a-spreadsheet) and [Import and export file rules](https://docs.marfa.so/reference/import-and-export-files) give the steps and the rules. Choose item or row first, as `design-a-type` says.
 
 - **Items go only into an existing type.** The import reads the type's fields and never makes a type. If none fits, use `design-a-type` first, and register it only after the person agrees.
 - **Preview first.** Run it with `--preview`, which saves nothing, and show the person what is new, changed, unchanged or refused, with the reason for each refusal. Save only after they agree, by running it again with `--yes`: a run with no terminal and no `--yes` saves nothing.
 - **Make a rerun change nothing.** Give an items import a stable `--as` name and a `--match-key` column, and a rows import a `--match-key` column of the table, so that a second run of the same file finds each record and changes none. Two files whose keys can repeat need two `--as` names.
 - **Never guess a date.** A date that reads two ways is refused until `--date-format` says how its column writes it; use `--time-zone` for a time with no zone. A file column that matches nothing stops the import until you map or skip it, so ask the person which.
 - **Blanks skip by default:** a blank cell leaves the value Marfa holds. Use `--blanks clear` only when the person wants blank cells to clear values.
-- **An import writes no links.** To link imported items, such as each contact to its project, write edges after the import, and find each item by its key with `marfa items lookup --source import:<type>/<name> --source-id <key>`. To link rows to items, give the table a column of type `item` holding the item IDs. `--new-table` makes no `item` columns, so create that `core.table` item with its columns first, then import into it.
+- **An import writes no links.** To link imported items, such as each contact to its project, write edges after the import, and find each item by its key with `marfa items lookup --type <type> --source import:<type>/<name> --source-id <key>`. To link rows to items, give the table a column of type `item` holding the item IDs. `--new-table` makes no `item` columns, so create that `core.table` item with its columns first, then import into it.
 - **Make a new table once.** A second run with `--new-table` makes a second table. Import later files, and rerun a stopped one, into the table the first run made.
-- **A file holds at most 100,000 records and 64 MiB.** Split a larger one.
+- **A file holds at most 100,000 records, 5,000,000 cells and 64 MiB.** Split a larger one.
 - **After a stop or a partial import,** run the command the import prints again. With a key, it saves what was left and nothing twice. Without a key on rows, a rerun adds the saved rows again, so do not rerun.
-- **Undo is by batch or by item.** A rows import lists each batch it wrote, and `marfa rows undo` on one deletes the rows that batch added. An items import lists the items it created: to take them back, move them to the bin only after the person agrees, with the preview that `find-and-save` describes.
+- **Undo is by batch or by item.** A rows import lists each batch it wrote, and `marfa rows undo` on one puts every row that batch added or changed back as it was. An items import lists the items it created: to take them back, move them to the bin only after the person agrees, with the preview that `find-and-save` describes.
 
-`marfa items export` and `marfa rows export` write files that the same imports read back as they are, which suits editing in a spreadsheet and importing again.
+`marfa items export` and `marfa rows export` write files that the same imports read back with `--match-id id`, which suits editing in a spreadsheet and importing again.
 
 ## 3. Keys, settings and secrets
 
