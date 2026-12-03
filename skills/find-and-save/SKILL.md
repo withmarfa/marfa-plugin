@@ -43,7 +43,9 @@ When the person gives you a file, a folder or a pile of material:
 2. Show the plan before you write: each thing, the type you would use, and the tags. Ask before you write many items, and ask before you add a type.
 3. Use only tags already in use or that the person names.
 
-A file on disk is `marfa items add` when the Marfa command line is installed. `marfa_create` does not read a path on disk. It takes a public web address in `url`, or a file the person attached in a ChatGPT chat in `file`, and `attach_to` to link that file to another item. The instance fetches the address itself. If the answer is `file_not_fetched` with reason `status`, the chat's link has probably expired: ask the person to attach the file again. If the command line is not installed, say so, and do not invent a path for `marfa_create` to read.
+For each kind of thing, decide whether it is an item or a row of a table, as `design-a-type` says: a record with long text is an item. When a file holds many records of one kind, such as a CSV, a spreadsheet or JSON Lines, import it as the `migrate` skill says instead of copying records into write calls by hand. The import copies every value exactly, shows a preview, and can run again without making duplicates.
+
+A file on disk is `marfa items add` when the Marfa command line is installed. `marfa_create` does not read a path on disk. It takes a public web address in `url`, or a file the person attached in a ChatGPT chat in `file`, and `attach_to` to link that file to another item. The instance fetches the address itself. If the answer is `file_not_fetched` with reason `status`, the chat's link has probably expired: ask the person to attach the file again. Check whether you may run it with `marfa --version` on its own: a refusal of another shell command does not mean `marfa` is refused. If the command line is not installed, or you may not run it, say so, and do not invent a path for `marfa_create` to read.
 
 ## Changing
 
