@@ -52,7 +52,7 @@ Rules that hold on every route:
 - **An import writes no links.** To link imported items, such as each contact to its project, write edges after the import, and find each item by its key with `marfa items lookup --type <type> --source import:<type>/<name> --source-id <key>`. To link rows to items, give the table a column of type `item` holding the item IDs. `--new-table` makes no `item` columns, so create that `core.table` item with its columns first, then import into it.
 - **Make a new table once.** A second run with `--new-table` makes a second table. Import later files, and rerun a stopped one, into the table the first run made.
 - **A file holds at most 100,000 records, 5,000,000 cells and 64 MiB.** Split a larger one.
-- **After a stop or a partial import,** run the command the import prints again. With a key, it saves what was left and nothing twice. Without a key on rows, a rerun adds the saved rows again, so do not rerun.
+- **After a stop or a partial import,** run the command the import prints again. With a key, it saves what was left and nothing twice. Without a key on rows, the same command would add the saved rows again, so do not run it: follow the note the import prints, which finishes with `--match-key` or undoes what was saved.
 - **Undo is by batch or by item.** A rows import lists each batch it wrote, and `marfa rows undo` on one puts every row that batch added or changed back as it was. An items import lists the items it created: to take them back, move them to the bin only after the person agrees, with the preview that `find-and-save` describes.
 
 `marfa items export` and `marfa rows export` write files that the same imports read back with `--match-id id`, which suits editing in a spreadsheet and importing again.
