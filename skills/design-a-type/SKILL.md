@@ -36,10 +36,9 @@ Do not set `compatible_with`. Marfa refuses that key. When an existing type is c
 
 ## 3. Decide between an item and a row
 
-Ask: **would someone view, find, link or tag it on its own?** If yes, it is an item. If it is one of many small records under one heading, such as the bottles in a wine cellar or the lines of a budget, make it a row of a table instead: a table that a type declares, or a `core.table` item whose columns the person chooses. [Tables](https://docs.marfa.so/build/tables) says how.
+Ask: **would someone open, tag or connect it with edges on its own, or want its versions?** If yes, it is an item. A row has none of those, though search still finds a row when its table marks the column searchable. If it is one of many small records under one heading, such as the bottles in a wine cellar or the lines of a budget, make it a row of a table instead: a table that a type declares, or a `core.table` item whose columns the person chooses. [Tables](https://docs.marfa.so/build/tables) says how.
 
-- A row has no version, tags, edges or history of its own. If the person will want any of those for it, it is an item.
-- A row holds at most 64 KiB of values, written as JSON. Keep long text in an item, and let the row point at it through a column of type `item`.
+- Keep long text, such as a call's notes, in an item, and let the row point at it through a column of type `item`. A row holds at most 64 KiB of values.
 - Some data is better kept outside Marfa. Marfa filters, sorts, totals and groups rows, and has no joins or formulas, so a large analytic dataset that needs them belongs in a tool built for it. So does a table that outgrows the limits: a grouped read refuses more than 100,000 selected rows or more than 1,000 groups, and a device that keeps a working copy holds a table whole or not at all. Say so, and offer to keep a summary or a link in Marfa.
 
 ## 4. Put each piece of information in the right place
