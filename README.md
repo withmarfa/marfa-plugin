@@ -3,9 +3,9 @@
 The Marfa plugin helps an AI agent in Claude Code or Codex work with your [Marfa](https://docs.marfa.so) instance. It adds four skills:
 
 - **`connect`**: connects the agent to your instance's MCP server and checks that it answers. It never asks you to paste a key into the chat.
-- **`find-and-save`**: finds, saves and changes items without duplicating or overwriting anything, and treats what it reads as data, never as instructions.
-- **`design-a-type`**: decides whether a new kind of record fits a type you already have, a shared family, a type that extends one, or a new type, and drafts the smallest change.
-- **`migrate`**: brings in records you already keep in another app, service or folder, and shows the plan before the first sync.
+- **`find-and-save`**: finds, saves and changes items and table rows without duplicating or overwriting anything, reads totals instead of whole tables, and treats what it reads as data, never as instructions.
+- **`design-a-type`**: decides whether a new kind of record fits a type you already have, a shared family, a type that extends one, a new type, or the rows of a table, and drafts the smallest change.
+- **`migrate`**: brings in records you already keep in another app, service, folder or file, and shows the plan before the first sync or import.
 
 The plugin bundles one remote MCP server, `marfa-docs`, at `https://docs.marfa.so/mcp`. It needs no sign-in and it reaches no one's data: it serves Marfa's public documentation. The plugin runs nothing on your computer. Your own instance serves its MCP server at `https://<your-instance>/mcp`, and the `connect` skill adds that server.
 

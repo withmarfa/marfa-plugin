@@ -28,7 +28,7 @@ List each source with:
 | --- | --- |
 | Another service the person keeps using | A Marfa plugin's **connector**, read only where Marfa should not send changes back |
 | Files that Marfa will own | A **synced folder** ([Sync a folder](https://docs.marfa.so/use/sync-a-folder)) |
-| An export from an app being left behind | A **one-time import** with the command line ([Command line](https://docs.marfa.so/use/command-line)). Nothing keeps syncing. Delete the export only if the person agrees |
+| A file of records, or an export from an app being left behind, that Marfa will own and no connector reads | A **one-time file import** with `marfa items import` or `marfa rows import` (below). Nothing keeps syncing. Delete the file only if the person agrees |
 | Files that git owns | Not a synced folder. The sync writes into the files, and a checkout can look like edits. Use a connector that reads the repository when one exists |
 
 Rules that hold on every route:
@@ -37,6 +37,23 @@ Rules that hold on every route:
 - **A directory git tracks is the wrong place for a folder sync.** Adding the folder warns. Do not point it there.
 - **Do not copy a service's issues into tasks by hand** when a connector can bring them. Relate the person's own records to the mirrored rows.
 - **Leave out what is not the person's material:** build output, dependencies, scratch directories and machine-specific files.
+- **Tags:** use only a tag already in use or one the person names, as `find-and-save` says. Never invent one to mark where records came from, such as `imported-from-files`: an import's source already says that.
+- **Check before you create again.** After an error or a lost answer, look for what you already saved before you save it a second time (`find-and-save`, "Retry safely").
+
+### Import a file
+
+`marfa items import` writes a file's records as items of one type, and `marfa rows import` writes them as rows of a table, or of a new table. They read CSV, TSV, JSON, JSON Lines and Excel `.xlsx`. Read each command's `--help` for its options. Choose item or row first, as `design-a-type` says.
+
+- **Items go only into an existing type.** The import reads the type's fields and never makes a type. If none fits, use `design-a-type` first, and register it only after the person agrees.
+- **Preview first.** Run it with `--preview`, which saves nothing, and show the person what is new, changed, unchanged or refused, with the reason for each refusal. Save only after they agree, by running it again with `--yes`: a run with no terminal and no `--yes` saves nothing.
+- **Make a rerun change nothing.** Give an items import a stable `--as` name and a `--match-key` column, and a rows import a `--match-key` column of the table, so that a second run of the same file finds each record and changes none. Two files whose keys can repeat need two `--as` names.
+- **Never guess a date.** A date that reads two ways is refused until `--date-format` says how its column writes it; use `--time-zone` for a time with no zone. A file column that matches nothing stops the import until you map or skip it, so ask the person which.
+- **Blanks skip by default:** a blank cell leaves the value Marfa holds. Use `--blanks clear` only when the person wants blank cells to clear values.
+- **A file holds at most 100,000 records and 64 MiB.** Split a larger one.
+- **After a stop or a partial import,** run the command the import prints again. With a key, it saves what was left and nothing twice. Without a key on rows, a rerun adds the saved rows again, so do not rerun.
+- **Undo is by batch or by item.** A rows import lists each batch it wrote, and `marfa rows undo` on one deletes the rows that batch added. An items import lists the items it created: to take them back, move them to the bin only after the person agrees, with the preview that `find-and-save` describes.
+
+`marfa items export` and `marfa rows export` write files that the same imports read back as they are, which suits editing in a spreadsheet and importing again.
 
 ## 3. Keys, settings and secrets
 
@@ -52,7 +69,7 @@ Before anything writes, show the person, in one short list:
 - what is included, and what is deliberately left out
 - for a script or a folder watch, what its key can write; for a connector, which host runs it
 - what will appear in Marfa (types, tier, and roughly how many items)
-- how to stop it and undo it: stop the job or pause the connector, revoke its key, and move its rows to the bin by their source
+- how to stop it and undo it: stop the job or pause the connector, revoke its key, and move its rows to the bin by their source; for a file import, undo its row batches or move the items it created to the bin
 
 Go on only when they agree.
 
