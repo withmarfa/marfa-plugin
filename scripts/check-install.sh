@@ -80,16 +80,27 @@ check_codex_hooks() {
   CODEX_HOME="${home}" "${codex_cmd}" app-server < "${fifo}" > "${out}" 2> /dev/null &
   pid=$!
   exec 3> "${fifo}"
+  # An app server that exits early closes the pipe: report that, not SIGPIPE.
+  trap '' PIPE
   printf '%s\n' \
     '{"id":1,"method":"initialize","params":{"clientInfo":{"name":"check-install","version":"0"}}}' \
     '{"method":"initialized"}' \
-    "{\"id\":2,\"method\":\"hooks/list\",\"params\":{\"cwds\":[\"${tmp}/hooks-cwd\"]}}" >&3
-  while [ "${waited}" -lt 60 ] && ! grep -q '^{"id":2,' "${out}" 2> /dev/null; do
+    "{\"id\":2,\"method\":\"hooks/list\",\"params\":{\"cwds\":[\"${tmp}/hooks-cwd\"]}}" >&3 \
+    || fail "the Codex app server closed its input before hooks/list"
+  while [ "${waited}" -lt 60 ] && kill -0 "${pid}" 2> /dev/null && ! grep -q '^{"id":2,' "${out}" 2> /dev/null; do
     sleep 0.5
     waited=$((waited + 1))
   done
   exec 3>&-
+  trap - PIPE
   kill "${pid}" 2> /dev/null || true
+  # An app server that ignores TERM is killed after a few seconds.
+  waited=0
+  while [ "${waited}" -lt 10 ] && kill -0 "${pid}" 2> /dev/null; do
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  kill -9 "${pid}" 2> /dev/null || true
   wait "${pid}" 2> /dev/null || true
   grep -q '^{"id":2,"result"' "${out}" || fail "the Codex app server did not answer hooks/list"
   [ "$(grep -o '"pluginId":"marfa@withmarfa"' "${out}" | wc -l)" -eq 2 ] \
