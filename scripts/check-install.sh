@@ -13,7 +13,10 @@ claude_cmd="${CLAUDE:-claude}"
 codex_cmd="${CODEX:-codex}"
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "${tmp}"' EXIT
+# The Codex app server can still be writing to its home as it stops, so the
+# removal tries again.
+cleanup() { rm -rf "${tmp}" 2> /dev/null || { sleep 2; rm -rf "${tmp}"; }; }
+trap cleanup EXIT
 
 skills=()
 for dir in "${root}"/skills/*/; do

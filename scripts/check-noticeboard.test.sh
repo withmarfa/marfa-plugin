@@ -332,7 +332,7 @@ wait_for_sync
 elapsed=$(($(date +%s) - start))
 out="$(run_hook session b2)"
 check "a 1 MB body renders well inside the bound" test "${elapsed}" -lt 10
-check "an escaped quote and backslash in a title decode" contains "${out}" 'He said "hi" and left\'
+check "an escaped quote and backslash in a title decode" contains "${out}" 'He said "hi" and left'\\
 check "a notice after the large body is shown" contains "${out}" "After the body"
 
 new_case slowrender
