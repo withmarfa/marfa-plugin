@@ -3,6 +3,8 @@
 # against a stand-in `marfa` command, so no server is needed.
 #
 # Usage: scripts/check-noticeboard.test.sh  (SH names the shell that runs the hook)
+# Variables set inside a subshell are meant to stay there.
+# shellcheck disable=SC2030,SC2031
 set -uo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,6 +25,7 @@ check() { # check <label> <condition command...>
   if "$@"; then ok "${label}"; else not_ok "${label}"; fi
 }
 contains() { grep -Fq -- "$2" <<< "$1"; }
+not_running() { [ "$1" -gt 1 ] && ! kill -0 "$1" 2> /dev/null; }
 lacks() { ! grep -Fq -- "$2" <<< "$1"; }
 
 # The stand-in marfa: logs each run, then sleeps, fails or answers as told.
@@ -183,6 +186,27 @@ out="$(run_hook session h2)"
 check "with no copy a failure says no notices are shown" contains "${out}" "none are shown"
 unset STUB_SLEEP NB_SYNC_LIMIT
 
+# A wrapper command that starts its own child, and one that ignores TERM, leave nothing behind.
+for mode in plain stubborn; do
+  new_case "wrapper-${mode}"
+  pidfile="${case_dir}/child.pid"
+  {
+    printf '#!/bin/sh\n'
+    [ "${mode}" = plain ] || printf "trap '' TERM\n"
+    printf 'sleep 60 &\nprintf "%%s\\n" "$!" > "%s"\nwhile :; do sleep 1; done\n' "${pidfile}"
+  } > "${tmp}/bin/wrapper-${mode}"
+  chmod +x "${tmp}/bin/wrapper-${mode}"
+  printf 'enabled = true\nproject = demo\nmarfa_command = %s/bin/wrapper-%s\n' "${tmp}" "${mode}" > "${MARFA_NOTICEBOARD_CONFIG}"
+  export NB_SYNC_LIMIT=2
+  run_hook session w1 > /dev/null
+  wait_for_sync
+  unset NB_SYNC_LIMIT
+  child="$(cat "${pidfile}" 2> /dev/null || echo 0)"
+  check "a ${mode} wrapper is stopped and recorded as a failure" grep -q '^failed=1' "${PLUGIN_DATA}"/*.meta
+  check "a ${mode} wrapper leaves no child process behind" not_running "${child}"
+  kill "${child}" 2> /dev/null || true
+done
+
 # 8. A crashed sync's lock does not hold forever; a fresh lock does hold.
 new_case lock
 printf '1\n' > "${PLUGIN_DATA}/sync.lock"
@@ -270,26 +294,26 @@ check "include_unaddressed asks for tags" contains "$(cat "${STUB_LOG}")" "--inc
 new_case reach
 printf 'MARFA_API_URL=https://marfa.example\nexport MARFA_API_KEY="secret-key-123"\n' > "${case_dir}/marfa.env"
 printf 'env_file = ~/marfa.env\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
-HOME="${case_dir}" run_hook session r1 > /dev/null
+(export HOME="${case_dir}"; run_hook session r1 > /dev/null)
 wait_for_sync
 check "an env file supplies the address and a key" contains "$(cat "${STUB_LOG}.env")" "url=https://marfa.example keychain=1 keyset=yes"
 check "a ~ in env_file means the home folder" contains "$(cat "${STUB_LOG}.env")" "url=https://marfa.example"
 check "the key never reaches a command line" lacks "$(cat "${STUB_LOG}")" "secret-key-123"
 new_case profile
 printf 'profile = notices\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
-MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example run_hook session p1 > /dev/null
+(export MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example; run_hook session p1 > /dev/null)
 wait_for_sync
 check "a profile is named with --profile" contains "$(cat "${STUB_LOG}")" "--profile notices"
 check "a profile leaves the ambient key out" contains "$(cat "${STUB_LOG}.env")" "url= keychain=1 keyset=no"
 new_case ambientprofile
 printf 'env_file = ~/marfa.env\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
 printf 'MARFA_API_URL=https://marfa.example\nMARFA_API_KEY=k\n' > "${case_dir}/marfa.env"
-HOME="${case_dir}" MARFA_PROFILE=agent run_hook session q1 > /dev/null
+(export HOME="${case_dir}" MARFA_PROFILE=agent; run_hook session q1 > /dev/null)
 wait_for_sync
 check "an env file with MARFA_PROFILE in the environment drops the profile" contains "$(cat "${STUB_LOG}.env")" "keyset=yes profile="
 check "the profile variable is gone from that run" lacks "$(cat "${STUB_LOG}.env")" "profile=agent"
 new_case ambientprofile2
-MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example MARFA_PROFILE=agent run_hook session q2 > /dev/null
+(export MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example MARFA_PROFILE=agent; run_hook session q2 > /dev/null)
 wait_for_sync
 check "an ambient key with MARFA_PROFILE in the environment drops the profile" lacks "$(cat "${STUB_LOG}.env")" "profile=agent"
 
@@ -335,13 +359,46 @@ check "a 1 MB body renders well inside the bound" test "${elapsed}" -lt 10
 check "an escaped quote and backslash in a title decode" contains "${out}" 'He said "hi" and left'\\
 check "a notice after the large body is shown" contains "${out}" "After the body"
 
+# One notice that cannot be shown well does not stop the others: a 2 MB run of
+# backslashes ends a string, and one notice carries 200,000 tags.
+new_case backslashes
+{
+  printf '{"data":[{"id":"bs-1","type":"common.notice.update","properties":{"title":"Many slashes","body":"'
+  head -c 2000000 /dev/zero | tr '\0' '\134'
+  printf '"},"metadata":{"tags":["project:demo"]}},{"id":"bs-2","type":"common.notice.update","properties":{"title":"After the slashes"},"metadata":{"tags":["project:demo"]}}],"next_cursor":null}'
+} > "${STUB_FIXTURE}"
+start="$(date +%s)"
+run_hook session bs1 > /dev/null
+wait_for_sync
+elapsed=$(($(date +%s) - start))
+out="$(run_hook session bs2)"
+check "a 2 MB run of backslashes renders well inside the bound" test "${elapsed}" -lt 10
+check "the notice with the backslashes is shown" contains "${out}" "Many slashes"
+check "the notice after the backslashes is shown" contains "${out}" "After the slashes"
+check "the render with the backslashes is not recorded as a failure" grep -q '^failed=0' "${PLUGIN_DATA}"/*.meta
+
+new_case manytags
+{
+  printf '{"data":[{"id":"mt-1","type":"common.notice.update","properties":{"title":"Many tags"},"metadata":{"tags":['
+  awk 'BEGIN { for (i = 1; i <= 200000; i++) printf "\"t%d\",", i }'
+  printf '"project:demo"]}},{"id":"mt-2","type":"common.notice.update","properties":{"title":"Few tags"},"metadata":{"tags":["project:demo"]}}],"next_cursor":null}'
+} > "${STUB_FIXTURE}"
+start="$(date +%s)"
+run_hook session mt1 > /dev/null
+wait_for_sync
+elapsed=$(($(date +%s) - start))
+out="$(run_hook session mt2)"
+check "a notice with 200,000 tags renders well inside the bound" test "${elapsed}" -lt 10
+check "the notice with 200,000 tags is shown" contains "${out}" "Many tags"
+check "the notice after it is shown" contains "${out}" "Few tags"
+
 new_case slowrender
 mkdir -p "${tmp}/slowawk"
 printf '#!/bin/sh\nexec sleep 30\n' > "${tmp}/slowawk/awk"
 chmod +x "${tmp}/slowawk/awk"
 export NB_SYNC_LIMIT=2
 start="$(date +%s)"
-PATH="${tmp}/slowawk:${PATH}" run_hook session s1 > /dev/null
+(export PATH="${tmp}/slowawk:${PATH}"; run_hook session s1 > /dev/null)
 wait_for_sync
 elapsed=$(($(date +%s) - start))
 check "a render that hangs is stopped at the limit" test "${elapsed}" -lt 8
@@ -363,7 +420,7 @@ run_hook session g1 > /dev/null
 wait_for_sync
 out="$(run_hook session g2)"
 shown="$(grep -c '^- \[update\]' <<< "${out}")"
-check "the output is under 7,000 characters" test "${#out}" -lt 7000
+check "the output is under 5,500 characters" test "${#out}" -lt 5500
 check "the budget stops the list before max_notices" test "${shown}" -lt 50 -a "${shown}" -gt 5
 check "the rest are counted" contains "${out}" "and $((60 - shown)) more"
 check "the list still ends by saying it is data" contains "${out}" "End of the notices"

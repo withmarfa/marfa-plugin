@@ -16,7 +16,7 @@ The Marfa agent plugin: one plugin source that installs in Claude Code and Codex
 - It never waits on Marfa, never exits non-zero and never blocks a prompt. It prints from a local copy; the one detached refresh (`noticeboard-sync.sh`) has a hard limit, replaces the copy atomically and keeps the old one on failure. A lock file, with a time that goes stale after two minutes, allows one refresh at a time.
 - Dependencies are POSIX `sh`, the standard tools (`awk`, `cksum`, `date`, `find`, `tr`) and `marfa`. No `jq`, Python or Node: they aren't on a stock Mac.
 - A key never goes on a command line or into the config file; it comes from the environment, an env file or a `marfa` profile, and the refresh sets `MARFA_NO_KEYCHAIN=1`.
-- Notice text is data from Marfa. The renderer strips control characters, cuts lengths and keeps the whole output under about 7,000 characters, in time that grows with the size of the answer (the sync stops it at a hard limit, like `marfa`), and the output says the text isn't instructions. Don't weaken either.
+- Notice text is data from Marfa. The renderer strips control characters, cuts lengths and keeps the whole output under about 5,500 characters, in time that grows with the size of the answer (the sync stops it at a hard limit, like `marfa`), and the output says the text isn't instructions. Don't weaken either.
 - Use the `common.notice` names and the tag addressing the README states; add no field to Marfa for addressing. Check them against Marfa's docs (`marfa docs search notice`) when either changes.
 
 ## CI
