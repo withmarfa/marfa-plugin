@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installs the plugin from this checkout into throwaway Claude Code and Codex
 # homes, and checks that each host lists every skill in skills/ and the bundled
-# docs server marfa-docs, that the plugin carries the two noticeboard hooks (Claude Code from its plugin
-# details, Codex from its app server) and no agents or LSP servers, and that the hooks print nothing with no config.
+# docs server marfa-docs, that the plugin carries the two noticeboard hooks
+# (Claude Code from its plugin details, Codex from its app server) and no
+# agents or LSP servers, and that the hooks print nothing with no config.
 #
 # Usage: scripts/check-install.sh [claude|codex]...  (both when none is named)
 # Set CLAUDE or CODEX to run a particular build of either command.
