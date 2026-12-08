@@ -90,30 +90,65 @@ if [ -n "$NB_PROFILE" ]; then
   set -- "$@" --profile "$NB_PROFILE"
 fi
 
-# stop_job <pid>: stops a job started by bounded and everything in its process
-# group, with KILL after a short grace if something ignores TERM.
+# family <pid>: prints the process and every descendant, one ID per line, from
+# the parent IDs that ps reports. Job control (set -m) is not used because
+# some shells, such as dash, refuse it without a terminal.
+family() {
+  f_table=$(ps -A -o pid= -o ppid= 2> /dev/null)
+  f_set=" $1 "
+  f_grew=1
+  while [ "$f_grew" = 1 ]; do
+    f_grew=0
+    while read -r f_pid f_ppid; do
+      case $f_set in
+        *" $f_pid "*) ;;
+        *" $f_ppid "*) f_set="$f_set$f_pid "; f_grew=1 ;;
+      esac
+    done << TABLE
+$f_table
+TABLE
+  done
+  for f_pid in $f_set; do printf '%s\n' "$f_pid"; done
+}
+
+# stop_job <pid>: stops a job started by bounded and all its descendants. It
+# freezes the tree first so nothing can start more processes or leave the tree,
+# asks every member to end, and kills what is left after a short grace.
 stop_job() {
-  kill -TERM -- "-$1" 2> /dev/null || kill -TERM "$1" 2> /dev/null
+  s_all=$1
+  s_round=0
+  while [ "$s_round" -lt 5 ]; do
+    for s_p in $s_all; do kill -STOP "$s_p" 2> /dev/null; done
+    s_next=$(printf '%s\n%s\n' "$s_all" "$(family "$1")" | sort -u)
+    [ "$s_next" != "$s_all" ] || break
+    s_all=$s_next
+    s_round=$((s_round + 1))
+  done
+  for s_p in $s_all; do kill -TERM "$s_p" 2> /dev/null; done
+  for s_p in $s_all; do kill -CONT "$s_p" 2> /dev/null; done
   s_waited=0
-  while [ "$s_waited" -lt 5 ] && kill -0 -- "-$1" 2> /dev/null; do
-    sleep 0.2 2> /dev/null || sleep 1
+  s_alive=1
+  while [ "$s_alive" = 1 ] && [ "$s_waited" -lt 5 ]; do
+    s_alive=0
+    for s_p in $s_all; do
+      if kill -0 "$s_p" 2> /dev/null; then s_alive=1; fi
+    done
+    [ "$s_alive" = 0 ] || { sleep 0.2 2> /dev/null || sleep 1; }
     s_waited=$((s_waited + 1))
   done
-  kill -KILL -- "-$1" 2> /dev/null || kill -KILL "$1" 2> /dev/null
+  for s_p in $s_all; do kill -KILL "$s_p" 2> /dev/null; done
   wait "$1" 2> /dev/null
 }
 
-# bounded <seconds> <output file> <command...>: runs the command in its own
-# process group with its output in the file, and stops the group at the limit.
-# Succeeds only when the command succeeded in time.
+# bounded <seconds> <output file> <command...>: runs the command with its
+# output in the file, and stops it and its descendants at the limit. Succeeds
+# only when the command succeeded in time.
 bounded() {
   b_limit=$1
   b_out=$2
   shift 2
-  set -m
   "$@" > "$b_out" 2> /dev/null < /dev/null &
   pid=$!
-  set +m
   b_start=$(date +%s)
   while kill -0 "$pid" 2> /dev/null && [ $(($(date +%s) - b_start)) -lt "$b_limit" ]; do
     sleep 0.2 2> /dev/null || sleep 1

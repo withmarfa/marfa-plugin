@@ -25,6 +25,7 @@ check() { # check <label> <condition command...>
   if "$@"; then ok "${label}"; else not_ok "${label}"; fi
 }
 contains() { grep -Fq -- "$2" <<< "$1"; }
+running() { [ "$1" -gt 1 ] && kill -0 "$1" 2> /dev/null; }
 not_running() { [ "$1" -gt 1 ] && ! kill -0 "$1" 2> /dev/null; }
 lacks() { ! grep -Fq -- "$2" <<< "$1"; }
 
@@ -199,9 +200,14 @@ for mode in plain stubborn; do
   printf 'enabled = true\nproject = demo\nmarfa_command = %s/bin/wrapper-%s\n' "${tmp}" "${mode}" > "${MARFA_NOTICEBOARD_CONFIG}"
   export NB_SYNC_LIMIT=2
   run_hook session w1 > /dev/null
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -s "${pidfile}" ] && break
+    sleep 0.1
+  done
+  child="$(cat "${pidfile}" 2> /dev/null || echo 0)"
+  check "a ${mode} wrapper's child is running before the limit" running "${child}"
   wait_for_sync
   unset NB_SYNC_LIMIT
-  child="$(cat "${pidfile}" 2> /dev/null || echo 0)"
   check "a ${mode} wrapper is stopped and recorded as a failure" grep -q '^failed=1' "${PLUGIN_DATA}"/*.meta
   check "a ${mode} wrapper leaves no child process behind" not_running "${child}"
   kill "${child}" 2> /dev/null || true
