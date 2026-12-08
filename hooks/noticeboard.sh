@@ -16,6 +16,32 @@ here=${0%/*}
 . "$here/noticeboard-config.sh" 2> /dev/null || exit 0
 nb_load_config "$config" 2> /dev/null || exit 0
 
+# nb_resolve <folder> <relative path>: sets nb_out to the path, with . and ..
+# worked out, using only the shell. Returns 1 when the path leaves the root.
+nb_resolve() {
+  nb_out=$1
+  nb_rest=$2
+  while [ -n "$nb_rest" ]; do
+    nb_part=${nb_rest%%/*}
+    case $nb_rest in
+      */*) nb_rest=${nb_rest#*/} ;;
+      *) nb_rest='' ;;
+    esac
+    case $nb_part in
+      '' | .) ;;
+      ..)
+        [ -n "$nb_out" ] && [ "$nb_out" != / ] || return 1
+        nb_out=${nb_out%/*}
+        ;;
+      *) nb_out=${nb_out%/}/$nb_part ;;
+    esac
+  done
+  [ -n "$nb_out" ] && [ "$nb_out" != / ]
+}
+
+# From here the hook is on: what it writes is private to the person.
+umask 077
+
 event=${1:-prompt}
 
 # The session id from the event, which names this session's record of what it
@@ -56,6 +82,11 @@ if [ "$NB_REPLACE" != true ]; then
           'gitdir: '*/.git/worktrees/*)
             top=${gitline#gitdir: }
             top=${top%/.git/worktrees/*}
+            # A relative path is relative to the folder that holds the file.
+            case $top in
+              /*) ;;
+              *) nb_resolve "$dir" "$top" && top=$nb_out || top=$dir ;;
+            esac
             ;;
         esac
         break
@@ -65,6 +96,7 @@ if [ "$NB_REPLACE" != true ]; then
     done
     [ -n "$top" ] || top=${PWD:-.}
     project=${top##*/}
+    [ -n "$project" ] || project=${dir##*/}
   fi
   machine=$NB_MACHINE
   if [ -z "$machine" ]; then
@@ -88,13 +120,14 @@ body="$data/$key.txt"
 meta="$data/$key.meta"
 now=$(date +%s)
 
-attempt=0 failed=0
+attempt=0 failed=0 fetched=0
 if [ -f "$meta" ]; then
   while IFS='=' read -r name value || [ -n "$name" ]; do
     nb_number "$value" 12 || continue
     case $name in
       attempt) attempt=$value ;;
       failed) failed=$value ;;
+      fetched) fetched=$value ;;
     esac
   done < "$meta"
 fi
@@ -137,6 +170,21 @@ if [ "$failed" = 1 ]; then
   else
     text='Marfa could not be reached for notices, so none are shown.
 '
+  fi
+fi
+# A note when the copy is much older than the refresh interval.
+if [ -n "$text" ] && [ "$fetched" -gt 0 ]; then
+  stale_after=$((NB_REFRESH * 10))
+  [ "$stale_after" -ge 3600 ] || stale_after=3600
+  age=$((now - fetched))
+  if [ "$age" -gt "$stale_after" ]; then
+    if [ "$age" -ge 172800 ]; then
+      text="${text}These notices were last fetched $((age / 86400)) days ago.
+"
+    else
+      text="${text}These notices were last fetched $((age / 3600)) hours ago.
+"
+    fi
   fi
 fi
 [ -n "$text" ] || exit 0

@@ -32,9 +32,10 @@ nb_load_config() {
   NB_REPLACE=false NB_UNADDRESSED=false NB_MAX=10 NB_REFRESH=60
   NB_PROJECT='' NB_MACHINE=''
   nb_count=0
-  nb_cr=$(printf '\r')
   while IFS= read -r nb_line || [ -n "$nb_line" ]; do
-    nb_line=${nb_line%"$nb_cr"}
+    # A trailing control character, such as the carriage return of a Windows file.
+    nb_last=${nb_line#"${nb_line%?}"}
+    case $nb_last in [[:cntrl:]]) nb_line=${nb_line%?} ;; esac
     nb_trim "$nb_line"
     nb_line=$nb_v
     case $nb_line in '' | '#'*) continue ;; esac
@@ -70,7 +71,12 @@ nb_load_config() {
         ;;
       replace_default_addresses) NB_REPLACE=$nb_val ;;
       include_unaddressed) NB_UNADDRESSED=$nb_val ;;
-      max_notices) nb_number "$nb_val" && [ "$nb_val" -ge 1 ] && NB_MAX=$nb_val ;;
+      max_notices)
+        if nb_number "$nb_val" && [ "$nb_val" -ge 1 ]; then
+          NB_MAX=$nb_val
+          [ "$NB_MAX" -le 50 ] || NB_MAX=50
+        fi
+        ;;
       refresh_seconds) nb_number "$nb_val" && [ "$nb_val" -ge 10 ] && NB_REFRESH=$nb_val ;;
     esac
   done < "$1"
