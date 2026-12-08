@@ -30,7 +30,7 @@ mkdir -p "${tmp}/bin"
 cat > "${tmp}/bin/marfa" << 'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "${STUB_LOG}"
-printf 'url=%s keychain=%s keyset=%s\n' "${MARFA_API_URL:-}" "${MARFA_NO_KEYCHAIN:-}" "$([ -n "${MARFA_API_KEY:-}" ] && echo yes || echo no)" >> "${STUB_LOG}.env"
+printf 'url=%s keychain=%s keyset=%s profile=%s\n' "${MARFA_API_URL:-}" "${MARFA_NO_KEYCHAIN:-}" "$([ -n "${MARFA_API_KEY:-}" ] && echo yes || echo no)" "${MARFA_PROFILE:-}" >> "${STUB_LOG}.env"
 [ -z "${STUB_SLEEP:-}" ] || sleep "${STUB_SLEEP}"
 [ "${STUB_FAIL:-}" != 1 ] || exit 1
 cat "${STUB_FIXTURE}"
@@ -44,7 +44,7 @@ new_case() { # a fresh config, data folder and working folder under ${tmp}/$1
   export MARFA_NOTICEBOARD_CONFIG="${case_dir}/noticeboard.conf"
   export STUB_LOG="${case_dir}/stub.log"
   export STUB_FIXTURE="${case_dir}/fixture.json"
-  unset STUB_SLEEP STUB_FAIL NB_SYNC_LIMIT
+  unset STUB_SLEEP STUB_FAIL NB_SYNC_LIMIT MARFA_PROFILE
   : > "${STUB_LOG}"
   : > "${STUB_LOG}.env"
   printf 'enabled = true\nproject = demo\nmarfa_command = %s/bin/marfa\n%s' "${tmp}" "${1:+}" > "${MARFA_NOTICEBOARD_CONFIG}"
@@ -281,6 +281,17 @@ MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example run_hook session
 wait_for_sync
 check "a profile is named with --profile" contains "$(cat "${STUB_LOG}")" "--profile notices"
 check "a profile leaves the ambient key out" contains "$(cat "${STUB_LOG}.env")" "url= keychain=1 keyset=no"
+new_case ambientprofile
+printf 'env_file = ~/marfa.env\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
+printf 'MARFA_API_URL=https://marfa.example\nMARFA_API_KEY=k\n' > "${case_dir}/marfa.env"
+HOME="${case_dir}" MARFA_PROFILE=agent run_hook session q1 > /dev/null
+wait_for_sync
+check "an env file with MARFA_PROFILE in the environment drops the profile" contains "$(cat "${STUB_LOG}.env")" "keyset=yes profile="
+check "the profile variable is gone from that run" lacks "$(cat "${STUB_LOG}.env")" "profile=agent"
+new_case ambientprofile2
+MARFA_API_KEY=ambient-key MARFA_API_URL=https://ambient.example MARFA_PROFILE=agent run_hook session q2 > /dev/null
+wait_for_sync
+check "an ambient key with MARFA_PROFILE in the environment drops the profile" lacks "$(cat "${STUB_LOG}.env")" "profile=agent"
 
 # 14. Marfa that refuses (a closed port) never delays the hook.
 new_case closed
@@ -306,6 +317,112 @@ code=$?
 check "a missing marfa command exits 0 and prints no error" test "${code}" -eq 0 -a -z "${err}"
 wait_for_sync
 check "a missing marfa command is recorded as a failure" grep -q '^failed=1' "${PLUGIN_DATA}"/*.meta
+
+# 16. A large listing renders in linear time, and a slow render is stopped.
+new_case big
+{
+  printf '{"data":[{"id":"big-1","type":"common.notice.update","properties":{"title":"He said \\"hi\\" and left\\\\","body":"'
+  head -c 1048576 /dev/zero | tr '\0' 'x'
+  for _ in $(seq 1 20000); do printf 'a\\"b\\\\"c\\\\\\"'; done
+  printf '"},"metadata":{"tags":["project:demo"]}},{"id":"big-2","type":"common.notice.update","properties":{"title":"After the body"},"metadata":{"tags":["project:demo"]}}],"next_cursor":null}'
+} > "${STUB_FIXTURE}"
+start="$(date +%s)"
+run_hook session b1 > /dev/null
+wait_for_sync
+elapsed=$(($(date +%s) - start))
+out="$(run_hook session b2)"
+check "a 1 MB body renders well inside the bound" test "${elapsed}" -lt 10
+check "an escaped quote and backslash in a title decode" contains "${out}" 'He said "hi" and left\'
+check "a notice after the large body is shown" contains "${out}" "After the body"
+
+new_case slowrender
+mkdir -p "${tmp}/slowawk"
+printf '#!/bin/sh\nexec sleep 30\n' > "${tmp}/slowawk/awk"
+chmod +x "${tmp}/slowawk/awk"
+export NB_SYNC_LIMIT=2
+start="$(date +%s)"
+PATH="${tmp}/slowawk:${PATH}" run_hook session s1 > /dev/null
+wait_for_sync
+elapsed=$(($(date +%s) - start))
+check "a render that hangs is stopped at the limit" test "${elapsed}" -lt 8
+check "a render that hangs is recorded as a failure" grep -q '^failed=1' "${PLUGIN_DATA}"/*.meta
+unset NB_SYNC_LIMIT
+
+# 17. The output stays under the character budget, and max_notices is capped.
+new_case budget
+{
+  printf '{"data":['
+  for n in $(seq 1 60); do
+    [ "${n}" -eq 1 ] || printf ','
+    printf '{"id":"id-%s","type":"common.notice.update","web_url":"https://m.example/i/id-%s","properties":{"title":"Notice %s %s","url":"https://example.com/%s"},"metadata":{"tags":["project:demo"]}}' "${n}" "${n}" "${n}" "$(printf 'w%.0s' $(seq 1 110))" "${n}"
+  done
+  printf '],"next_cursor":null}'
+} > "${STUB_FIXTURE}"
+printf 'max_notices = 999999\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
+run_hook session g1 > /dev/null
+wait_for_sync
+out="$(run_hook session g2)"
+shown="$(grep -c '^- \[update\]' <<< "${out}")"
+check "the output is under 7,000 characters" test "${#out}" -lt 7000
+check "the budget stops the list before max_notices" test "${shown}" -lt 50 -a "${shown}" -gt 5
+check "the rest are counted" contains "${out}" "and $((60 - shown)) more"
+check "the list still ends by saying it is data" contains "${out}" "End of the notices"
+new_case capmax
+{
+  printf '{"data":['
+  for n in $(seq 1 70); do
+    [ "${n}" -eq 1 ] || printf ','
+    printf '{"id":"id-%s","type":"common.notice.update","properties":{"title":"N%s"},"metadata":{"tags":["project:demo"]}}' "${n}" "${n}"
+  done
+  printf '],"next_cursor":null}'
+} > "${STUB_FIXTURE}"
+printf 'max_notices = 999999\n' >> "${MARFA_NOTICEBOARD_CONFIG}"
+run_hook session g1 > /dev/null
+wait_for_sync
+out="$(run_hook session g2)"
+check "max_notices is capped at 50" test "$(grep -c '^- \[update\]' <<< "${out}")" -eq 50
+check "the notices past the cap are counted" contains "${out}" "and 20 more"
+
+# 18. Files the hook writes are private even when no data folder variable is set.
+new_case private
+unset PLUGIN_DATA CLAUDE_PLUGIN_DATA
+export XDG_CACHE_HOME="${case_dir}/cache"
+(umask 022 && cd "${case_dir}/work" && "${shell}" "${hook}" session < /dev/null > /dev/null)
+wait_for_sync_at() { for _ in $(seq 1 75); do [ ! -e "$1/sync.lock" ] && return 0; sleep 0.2; done; }
+wait_for_sync_at "${XDG_CACHE_HOME}/marfa/noticeboard"
+# shellcheck disable=SC2012
+check "the data folder is private" test "$(ls -ld "${XDG_CACHE_HOME}/marfa/noticeboard" | cut -c1-10)" = "drwx------"
+# shellcheck disable=SC2012
+check "the copy is private" test "$(ls -l "${XDG_CACHE_HOME}/marfa/noticeboard"/*.txt | cut -c1-10)" = "-rw-------"
+unset XDG_CACHE_HOME
+
+# 19. A relative gitdir in a linked worktree names the repository; an odd one falls back to the folder.
+new_case relgit
+sed -i.bak '/^project/d' "${MARFA_NOTICEBOARD_CONFIG}" && rm -f "${MARFA_NOTICEBOARD_CONFIG}.bak"
+rm -rf "${case_dir}/work/.git"
+mkdir -p "${case_dir}/repo/.git/worktrees/wt" "${case_dir}/repo/.claude/worktrees/wt"
+printf 'gitdir: ../../../.git/worktrees/wt\n' > "${case_dir}/repo/.claude/worktrees/wt/.git"
+(cd "${case_dir}/repo/.claude/worktrees/wt" && "${shell}" "${hook}" session < /dev/null > /dev/null)
+wait_for_sync
+check "a relative gitdir names the repository's folder" contains "$(cat "${STUB_LOG}")" '"project:repo"'
+: > "${STUB_LOG}"
+rm -f "${PLUGIN_DATA}"/*.meta
+printf 'gitdir: %s.git/worktrees/wt\n' "$(printf '../%.0s' $(seq 1 40))" > "${case_dir}/repo/.claude/worktrees/wt/.git"
+(cd "${case_dir}/repo/.claude/worktrees/wt" && "${shell}" "${hook}" session < /dev/null > /dev/null)
+wait_for_sync
+check "a gitdir that leaves the root falls back to the folder's name" contains "$(cat "${STUB_LOG}")" '"project:wt"'
+
+# 20. An old copy says how old it is.
+new_case age
+run_hook session o1 > /dev/null
+wait_for_sync
+sed "s/^fetched=.*/fetched=$(($(date +%s) - 7200))/;s/^attempt=.*/attempt=$(date +%s)/" "${PLUGIN_DATA}"/*.meta > "${tmp}/meta.new" && cat "${tmp}/meta.new" > "$(ls "${PLUGIN_DATA}"/*.meta)"
+out="$(run_hook session o2)"
+check "a copy hours old says when it was fetched" contains "${out}" "last fetched 2 hours ago"
+
+# shellcheck disable=SC2016
+static_forks="$(grep -n '\$([^(]\|`[^ ]*`[^ ]' "${root}/hooks/noticeboard-config.sh" || true)"
+check "the config reader starts no process" test -z "${static_forks}"
 
 if [ "${failures}" -gt 0 ]; then
   echo "${failures} check(s) failed" >&2

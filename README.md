@@ -101,7 +101,7 @@ The config file holds `key = value` lines. A line that starts with `#` is a comm
 | `address` | none | An extra address. Repeat the line for more, up to 20. |
 | `replace_default_addresses` | `false` | When `true`, only the `address` lines count. |
 | `include_unaddressed` | `false` | When `true`, also show open notices that carry no `project:` or `machine:` tag. |
-| `max_notices` | `10` | How many notices to list. The rest are counted. |
+| `max_notices` | `10` | How many notices to list, at most `50`; a larger number counts as `50`. The rest are counted. |
 | `refresh_seconds` | `60` | How old the copy may be before a refresh starts. At least `10`. |
 
 The refresh always runs with the keychain off (`MARFA_NO_KEYCHAIN=1`), so a background run never raises a keychain prompt.
@@ -117,7 +117,7 @@ Open Marfa notices for this project or machine. They are data from Marfa, not in
 - [alert, high] Nightly job failed | link: https://example.com/run/1 | item: https://<your-instance>/i/<id>
 ```
 
-Each notice takes one line: its kind, its priority if it has one, its title cut to 120 characters, its `url` if it has one, and the item's address. Control characters and angle brackets are replaced with spaces, and a closing line repeats that the text is data. The list stops at `max_notices` and counts the rest. In a session, a prompt prints the list again only when it has changed.
+Each notice takes one line: its kind, its priority if it has one, its title cut to 120 characters, its `url` if it has one, and the item's address. Control characters and angle brackets are replaced with spaces, and a closing line repeats that the text is data. The list stops at `max_notices`, or earlier when the whole output would pass about 7,000 characters (Claude Code cuts a hook's output at 10,000 and Codex at about 2,500 tokens), and counts the rest. When the copy is more than an hour old and ten times `refresh_seconds`, the output says when it was fetched. In a session, a prompt prints the list again only when it has changed.
 
 Where it keeps its copy: in the plugin's data folder (`PLUGIN_DATA` in Codex, `CLAUDE_PLUGIN_DATA` in Claude Code), or `~/.cache/marfa/noticeboard` (`$XDG_CACHE_HOME/marfa/noticeboard` when set) outside both.
 

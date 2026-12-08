@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs the plugin from this checkout into throwaway Claude Code and Codex
 # homes, and checks that each host lists every skill in skills/ and the bundled
-# docs server marfa-docs, that the plugin carries the two noticeboard hooks and
-# no agents or LSP servers, and that the hooks print nothing with no config.
+# docs server marfa-docs, that the plugin carries the two noticeboard hooks (Claude Code from its plugin
+# details, Codex from its app server) and no agents or LSP servers, and that the hooks print nothing with no config.
 #
 # Usage: scripts/check-install.sh [claude|codex]...  (both when none is named)
 # Set CLAUDE or CODEX to run a particular build of either command.
@@ -67,6 +67,33 @@ check_claude() {
   [ "${failures}" -gt "${before}" ] || echo "Claude Code: installed marfa@withmarfa with skills ${expected} and marfa-docs"
 }
 
+# Asks the Codex app server, over a pipe, which hooks the plugin declares. It
+# needs no sign-in and trusts nothing, so it runs in the throwaway home.
+check_codex_hooks() {
+  local home="$1" out="${tmp}/codex-hooks.json" fifo="${tmp}/codex-hooks.fifo" pid waited=0
+  mkfifo "${fifo}"
+  mkdir -p "${tmp}/hooks-cwd"
+  CODEX_HOME="${home}" "${codex_cmd}" app-server < "${fifo}" > "${out}" 2> /dev/null &
+  pid=$!
+  exec 3> "${fifo}"
+  printf '%s\n' \
+    '{"id":1,"method":"initialize","params":{"clientInfo":{"name":"check-install","version":"0"}}}' \
+    '{"method":"initialized"}' \
+    "{\"id\":2,\"method\":\"hooks/list\",\"params\":{\"cwds\":[\"${tmp}/hooks-cwd\"]}}" >&3
+  while [ "${waited}" -lt 60 ] && ! grep -q '^{"id":2,' "${out}" 2> /dev/null; do
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  exec 3>&-
+  kill "${pid}" 2> /dev/null || true
+  wait "${pid}" 2> /dev/null || true
+  grep -q '^{"id":2,"result"' "${out}" || fail "the Codex app server did not answer hooks/list"
+  [ "$(grep -o '"pluginId":"marfa@withmarfa"' "${out}" | wc -l)" -eq 2 ] \
+    || fail "Codex does not list exactly two hooks from marfa@withmarfa"
+  grep -q '"eventName":"sessionStart"' "${out}" || fail "Codex does not list the sessionStart hook"
+  grep -q '"eventName":"userPromptSubmit"' "${out}" || fail "Codex does not list the userPromptSubmit hook"
+}
+
 check_codex() {
   local home="${tmp}/codex" prompt before="${failures}"
   mkdir -p "${home}"
@@ -88,6 +115,7 @@ check_codex() {
   servers="$(awk 'NR > 1 && NF { print $1 }' <<< "${mcp}")"
   [ "${servers}" = "marfa-docs" ] \
     || fail "Codex does not list exactly the marfa-docs server: ${servers}"
+  check_codex_hooks "${home}"
   [ "${failures}" -gt "${before}" ] || echo "Codex: installed marfa@withmarfa with skills ${skills[*]/#/marfa:} and marfa-docs"
 }
 
