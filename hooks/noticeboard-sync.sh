@@ -28,7 +28,7 @@ pid=''
 
 # shellcheck disable=SC2329
 finish() {
-  [ -z "$pid" ] || kill "$pid" 2> /dev/null
+  [ -z "$pid" ] || stop_job "$pid"
   rm -f "$raw" "$tmp" "$metatmp"
   # Release the lock only if it is still this sync's.
   held=''
@@ -90,22 +90,36 @@ if [ -n "$NB_PROFILE" ]; then
   set -- "$@" --profile "$NB_PROFILE"
 fi
 
-# bounded <seconds> <output file> <command...>: runs the command with its
-# output in the file, and stops it at the limit. Succeeds only when the command
-# succeeded in time.
+# stop_job <pid>: stops a job started by bounded and everything in its process
+# group, with KILL after a short grace if something ignores TERM.
+stop_job() {
+  kill -TERM -- "-$1" 2> /dev/null || kill -TERM "$1" 2> /dev/null
+  s_waited=0
+  while [ "$s_waited" -lt 5 ] && kill -0 -- "-$1" 2> /dev/null; do
+    sleep 0.2 2> /dev/null || sleep 1
+    s_waited=$((s_waited + 1))
+  done
+  kill -KILL -- "-$1" 2> /dev/null || kill -KILL "$1" 2> /dev/null
+  wait "$1" 2> /dev/null
+}
+
+# bounded <seconds> <output file> <command...>: runs the command in its own
+# process group with its output in the file, and stops the group at the limit.
+# Succeeds only when the command succeeded in time.
 bounded() {
   b_limit=$1
   b_out=$2
   shift 2
-  "$@" > "$b_out" 2> /dev/null &
+  set -m
+  "$@" > "$b_out" 2> /dev/null < /dev/null &
   pid=$!
+  set +m
   b_start=$(date +%s)
   while kill -0 "$pid" 2> /dev/null && [ $(($(date +%s) - b_start)) -lt "$b_limit" ]; do
     sleep 0.2 2> /dev/null || sleep 1
   done
   if kill -0 "$pid" 2> /dev/null; then
-    kill "$pid" 2> /dev/null
-    wait "$pid" 2> /dev/null
+    stop_job "$pid"
     pid=''
     return 1
   fi
