@@ -6,7 +6,7 @@
 #
 # It asks Marfa for the open notices addressed to the agent, turns the answer
 # into text, and replaces the copy atomically. On any failure the old copy stays
-# and the failure is recorded. A request that outlasts the hard limit is stopped.
+# and the failure is recorded. A request or a render that outlasts the hard limit is stopped.
 
 here=${0%/*}
 config=${NB_CONFIG:-}
@@ -90,27 +90,43 @@ if [ -n "$NB_PROFILE" ]; then
   set -- "$@" --profile "$NB_PROFILE"
 fi
 
+# bounded <seconds> <output file> <command...>: runs the command with its
+# output in the file, and stops it at the limit. Succeeds only when the command
+# succeeded in time.
+bounded() {
+  b_limit=$1
+  b_out=$2
+  shift 2
+  "$@" > "$b_out" 2> /dev/null &
+  pid=$!
+  b_start=$(date +%s)
+  while kill -0 "$pid" 2> /dev/null && [ $(($(date +%s) - b_start)) -lt "$b_limit" ]; do
+    sleep 0.2 2> /dev/null || sleep 1
+  done
+  if kill -0 "$pid" 2> /dev/null; then
+    kill "$pid" 2> /dev/null
+    wait "$pid" 2> /dev/null
+    pid=''
+    return 1
+  fi
+  wait "$pid" 2> /dev/null
+  b_status=$?
+  pid=''
+  return "$b_status"
+}
+
 ok=false
 unit=$(printf '\037')
 address_arg=$(printf '%s' "$addresses" | tr '\n' "$unit")
-"$NB_MARFA" "$@" > "$raw" 2> /dev/null &
-pid=$!
-started=$(date +%s)
-while kill -0 "$pid" 2> /dev/null && [ $(($(date +%s) - started)) -lt "$limit" ]; do
-  sleep 0.2 2> /dev/null || sleep 1
-done
-if kill -0 "$pid" 2> /dev/null; then
-  kill "$pid" 2> /dev/null
-  wait "$pid" 2> /dev/null
-  pid=''
-elif wait "$pid" 2> /dev/null; then
-  pid=''
-  if awk -v max="$NB_MAX" -v unaddressed="$NB_UNADDRESSED" -v addresses="$address_arg" \
-    -f "$here/noticeboard-render.awk" "$raw" > "$tmp" 2> /dev/null; then
-    ok=true
-  fi
-else
-  pid=''
+# marfa refuses MARFA_PROFILE beside a URL or a key, so a profile in the
+# environment goes whenever the URL or key come from the env file or environment.
+if [ -z "$NB_PROFILE" ] && { [ -n "${MARFA_API_URL:-}" ] || [ -n "${MARFA_API_KEY:-}" ]; }; then
+  unset MARFA_PROFILE
+fi
+if bounded "$limit" "$raw" "$NB_MARFA" "$@" \
+  && bounded "$limit" "$tmp" awk -v max="$NB_MAX" -v unaddressed="$NB_UNADDRESSED" -v addresses="$address_arg" \
+    -f "$here/noticeboard-render.awk" "$raw"; then
+  ok=true
 fi
 
 now=$(date +%s)
