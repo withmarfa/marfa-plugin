@@ -27,7 +27,7 @@ Call `marfa_overview` to see the types this instance holds. For any that come cl
 Go down this list and stop at the first that works:
 
 1. **Use an existing type as it is.** A recipe can be a `core.note` with a tag the person already uses. A reading list can be a `core.collection`. Prefer this when the person mostly wants to write, find and group things.
-2. **Use a shared family that is already installed.** Shared types live under `common.*` and arrive only by installing a plugin. [Tickets](https://docs.marfa.so/catalog/tickets) is the family WithMarfa publishes: `common.ticket` and its children. Look for one before you make a new type. You do not register a new `common.*` type.
+2. **Use a shared family that is already installed.** Shared types live under `common.*` and arrive only by installing a plugin. WithMarfa publishes [Tickets](https://docs.marfa.so/catalog/tickets), `common.ticket` and its children, and [Notices](https://docs.marfa.so/catalog/notices), `common.notice` and its children. Look for one before you make a new type. You do not register a new `common.*` type.
 3. **Add the missing piece somewhere other than the type.** A label goes in a tag the person names or the overview already lists. A link to another item goes in an edge, such as `about`, `references` or `in-collection`. Neither changes any type.
 4. **Extend a type with a subtype.** Set `parent` to the closest type and add only the new fields. A receipt is a `core.file.image` with a merchant and a total. Every app that lists the parent also lists the subtype's items, and they keep the parent's title, body and icon unless the subtype sets its own.
 5. **Define a new type under `user.*`.** Only when the thing has fields of its own that apps should check and understand, and no parent fits.
@@ -75,7 +75,7 @@ Write a `description` of at most 200 Unicode code points, and, where it helps an
 - `tables`
 - `parent` (only when registering)
 
-It does not take `display_hints` or `compatible_with`. On a change, an empty `guidance` string removes the guidance, and leaving `guidance` out keeps it. Adding, changing or removing guidance needs `schema.write`. An app's sign-in, and a key an app made, are refused even with that permission. An `app.*` type takes no guidance.
+It does not take `display_hints` or `compatible_with`. On a change, an empty `guidance` string removes the guidance, and leaving `guidance` out keeps it. Adding, changing or removing guidance needs `schema.write`. An app also needs a sign-in from the last 15 minutes, or it gets `insufficient_user_authentication` (the `connect` skill says what to do). A key an app made is refused even with that permission.
 
 A full definition, including display hints, can go through the command line: `marfa types scaffold` drafts one offline, and `marfa types register --file <file>` registers it. Registering needs permission to register types and write access to the type. The tool is offered while the credential may register types or holds `schema.write`.
 

@@ -45,10 +45,11 @@ Rules that hold on every route:
 `marfa items import` writes a file's records as items of one type, and `marfa rows import` writes them as rows of a table, or of a new table. [Import a spreadsheet into a table](https://docs.marfa.so/use/import-a-spreadsheet), [Import a file as items](https://docs.marfa.so/use/import-items-from-a-file), [Export rows or items to a spreadsheet](https://docs.marfa.so/use/export-to-a-spreadsheet) and [Import and export file rules](https://docs.marfa.so/reference/import-and-export-files) give the steps and the rules. Choose item or row first, as `design-a-type` says.
 
 - **Items go only into an existing type.** The import reads the type's fields and never makes a type. If none fits, use `design-a-type` first, and register it only after the person agrees.
+- **Without the command line,** an agent connected to `<instance>/mcp/schema` (the `connect` skill says how) previews the same import with `marfa_import`, and saves it with `marfa_transfer` and `action: confirm` only after the person agrees.
 - **Preview first.** Run it with `--preview`, which saves nothing, and show the person what is new, changed, unchanged or refused, with the reason for each refusal. Save only after they agree, by running it again with `--yes`: a run with no terminal and no `--yes` saves nothing.
 - **Make a rerun change nothing.** Give an items import a stable `--as` name and a `--match-key` column, and a rows import a `--match-key` column of the table, so that a second run of the same file finds each record and changes none. Two files whose keys can repeat need two `--as` names.
 - **Ask, don't guess.** When the import refuses a date that reads two ways, or a column that matches nothing, ask the person how the file writes its dates, or whether to map or skip the column. Use `--blanks clear` only when they want blank cells to clear values.
-- **An import writes no links.** To link imported items, such as each contact to its project, write edges after the import, and find each item by its key with `marfa items lookup --type <type> --source import:<type>/<name> --source-id <key>`. To link rows to items, give the table a column of type `item` holding the item IDs. `--new-table` makes no `item` columns, so create that `core.table` item with its columns first, then import into it.
+- **An items import can link each item to one already in Marfa,** such as each contact to its project: `--link <header>=<edge type>:<target>`, where the target is a type, whose title the cell matches, or `<type>/<field>`. It never makes the item it links to, so import those first. [Link imported items](https://docs.marfa.so/use/link-imported-items) has the rules. To link rows to items, give the table a column of type `item` holding the item IDs. `--new-table` makes no `item` columns, so create that `core.table` item with its columns first, then import into it.
 - **Make a new table once.** A second run with `--new-table` makes a second table. Import later files, and rerun a stopped one, into the table the first run made.
 - **After a stop or a partial import,** run the command the import prints again. With a key, it saves what was left and nothing twice. Without a key on rows, the same command would add the saved rows again, so do not run it: follow the note the import prints, which finishes with `--match-key` or undoes what was saved.
 - **Undo is by batch or by item.** A rows import lists each batch it wrote, and `marfa rows undo` on one puts every row that batch added or changed back as it was. An items import lists the items it created: to take them back, move them to the bin only after the person agrees, with the preview that `find-and-save` describes.
@@ -59,7 +60,7 @@ Rules that hold on every route:
 
 - A script or a folder watch that runs on its own gets **a key of its own** that reaches only the types and edges that work needs. Never give it the person's full key. How to make a narrow key is [Manage keys for scripts and agents](https://docs.marfa.so/use/manage-keys). Never print a key, and never ask for one in the chat.
 - **A connector does not get a key you mint.** It runs on a connector host, which mints its key, and it refuses a key made by hand. Do not put a key in the connector's environment. Settings and secrets go through `marfa plugins settings` and `marfa plugins secret`. A secret's value is never an argument and is never printed.
-- **If the person has no connector host to run it on,** say so plainly. Choose a one-time import or a synced folder for now, or wait. Do not invent a command that installs a host, and do not try to run the connector by hand.
+- **If the person has no connector host to run it on,** say so plainly. They can put one on a machine that stays on, as [Install a connector host](https://docs.marfa.so/use/install-a-connector-host) says, or choose a one-time import or a synced folder for now. Do not try to run the connector by hand.
 
 ## 4. Show the plan before the first sync
 
@@ -75,13 +76,13 @@ Go on only when they agree.
 
 ## 5. Follow the docs for the steps
 
-Do not restate these pages, and do not invent an install command for a connector host:
+Do not restate these pages, and do not invent a command they do not give:
 
 - [Install a plugin](https://docs.marfa.so/use/install-a-plugin)
 - [Give a connector its settings and secrets](https://docs.marfa.so/use/connector-settings)
 - [Choose where a connector's records land](https://docs.marfa.so/use/map-a-connector)
+- [Install a connector host](https://docs.marfa.so/use/install-a-connector-host)
 - [Run a plugin's connector](https://docs.marfa.so/use/run-a-plugin-connector)
+- [Pause or run a connector](https://docs.marfa.so/use/pause-or-run-a-connector)
 
-Installing a plugin, mapping, pause, sign-in and removing an app's data are how-tos on those pages. This skill only chooses the route and points there.
-
-After the first run, show the person what arrived and ask before you change it. Check that a second run of an unchanged source writes nothing, from the run's report rather than its exit code. A removal, a pause and a second run are on the pages above.
+After the first run, show the person what arrived and ask before you change it. Check that a second run of an unchanged source writes nothing, from the run's report rather than its exit code.
