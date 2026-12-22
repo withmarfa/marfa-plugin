@@ -28,7 +28,7 @@ Call `marfa_overview` once at the start of the work. It shows which types the in
 
 ## Saving
 
-1. **Find before you create.** Search for an item that already holds this, such as the same URL, the same task or a note on the same subject. If one exists, show it and ask whether to add to it instead.
+1. **Find before you create.** Search for an item that already holds this, such as the same web address (`marfa_find` with `url`), the same task or a note on the same subject. If one exists, show it and ask whether to add to it instead.
 2. **Read the candidate types before you save.** Choose the type whose guidance fits what you read. If none fits, use the `design-a-type` skill. Do not invent a type in the middle of saving.
 3. **Keep provenance.** Fill the fields that say where something came from, such as `source_url`, `source_title` and `author`, when the type has them. When you make an item from other items, such as a summary of several notes, link it to each with a `derived-from` edge. When it mentions another item, use `references` or `about`. Never present something you wrote as the person's own words or as a quote.
 4. **Use the right place for each piece.** Properties hold what the item is, tags are the person's own labels, and edges connect items. Use only a tag already in use, which the overview lists or `marfa_find` with `tags` finds, or one the person names. Do not invent one.
@@ -45,15 +45,17 @@ When the person gives you a file, a folder or a pile of material:
 
 For each kind of thing, decide whether it is an item or a row of a table, as `design-a-type` says: a record with long text is an item. When a file holds many records of one kind, such as a CSV, a spreadsheet or JSON Lines, import it as the `migrate` skill says instead of copying records into write calls by hand. The import copies every value exactly, shows a preview, and, with a key, can run again without making duplicates.
 
-A file on disk is `marfa items add` when the Marfa command line is installed. `marfa_create` does not read a path on disk. It takes a public web address in `url`, or a file the person attached in a ChatGPT chat in `file`, and `attach_to` to link that file to another item. The instance fetches the address itself. If the answer is `file_not_fetched` with reason `status`, the chat's link has probably expired: ask the person to attach the file again. Check whether you may run it with `marfa --version` on its own: a refusal of another shell command does not mean `marfa` is refused. If the command line is not installed, or you may not run it, say so, and do not invent a path for `marfa_create` to read.
+To save a file on disk, run `marfa items add <file>` when the Marfa command line is installed. Check whether you may run it with `marfa --version` on its own: a refusal of another shell command does not mean `marfa` is refused. If it is not installed, or you may not run it, say so.
+
+`marfa_create` does not read a path on disk, so do not invent one for it. It takes a public web address in `url`, which the instance fetches itself, or a file the person attached in a ChatGPT chat in `file`, and `attach_to` to link that file to another item. If the answer for an attached file is `file_not_fetched` with reason `status`, the chat's link has probably expired: ask the person to attach the file again.
 
 ## Changing
 
-- **`marfa_create` only creates.** It never replaces an existing item. To change one, use `marfa_update`.
+- **Change an item with `marfa_update`, not `marfa_create`.** `marfa_create` updates an item only when you send a `source_id` that an item of this credential's source already holds. Use that for a record you save again on each run, send the `version` you read with it, and leave `tags` out, because tags you send replace all the item's tags, the person's included.
 - **`marfa_update` names the version you read.** Read the item with `marfa_get`, make your change against that version, and send only the fields you mean to change. Unlike the API that the Versions page describes, which merges writes that do not overlap, `marfa_update` refuses a write at any other version, even when the fields differ, and writes nothing. The refusal is the error `version_conflict`, with the item as it is now in `current` and the fields that both writes changed in `conflicting_fields`. Read that, show the person both versions when they differ in substance, and write again only from the new version. Never resend your old text over theirs.
 - A field you send replaces that field's value: send the whole new body, not an addition to it, and only after you have read all of the old one. Fields you leave out keep their values, unless `properties_mode` is `replace`, which makes what you send the item's whole set of fields; use it only when the person asked.
 - Tags, edges and moves between active, archived and trashed do not raise an item's version, so the version you hold stays valid after you make one. A `marfa_update` that changes several things stops at the first step that fails and lists the steps already applied in `applied`.
-- Set `state` to `archived` to archive an item, and to `active` to bring it back from the archive or the bin.
+- To archive an item, set `state` to `archived`. To bring it back from the archive or the bin, set `state` to `active`. Send `from` with it, the state you read the item in: `active`, `archived` or `trashed`. Marfa refuses `state` without `from`, and answers `state_conflict` when the item is in another state now. An item in the bin takes no other change until it is restored.
 - **Confirm before you change or delete what the person did not ask you to.**
 
 ## Rows
@@ -68,7 +70,7 @@ An item whose type declares tables, or a `core.table` item, holds its records as
 
 ## Deleting
 
-`marfa_delete` works in two steps. Call it with the item IDs to preview what would go to the bin, including any items that go with them. Nothing is deleted yet. Show that list to the person and ask. Only after they agree, call it again with the same IDs and the `confirm` token from the preview. The token works for five minutes and only for the credential that got it; if anything it covers has changed, Marfa refuses with `confirmation_stale`, so preview again and ask again. An item in the bin can be restored with `marfa_update` and `state: active`.
+`marfa_delete` works in two steps. Call it with the item IDs to preview what would go to the bin, including any items that go with them. Nothing is deleted yet. Show that list to the person and ask. Only after they agree, call it again with the same IDs and the `confirm` token from the preview. The token works for five minutes and only for the credential that got it; if anything it covers has changed, Marfa refuses with `confirmation_stale`, so preview again and ask again. An item in the bin can be restored with `marfa_update`, `state: active` and `from: trashed`.
 
 ## When a call fails
 
