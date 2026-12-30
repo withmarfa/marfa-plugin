@@ -27,8 +27,8 @@ permissions:
 env:
   # The host versions the plugin is checked against. Raise them by hand when a
   # new release changes how either host reads plugins.
-  CLAUDE_CODE_VERSION: 2.1.312
-  CODEX_VERSION: 0.164.0
+  CLAUDE_CODE_VERSION: 2.1.358
+  CODEX_VERSION: 0.180.0
 
 jobs:
   lint:
