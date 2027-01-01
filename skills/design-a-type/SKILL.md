@@ -62,9 +62,9 @@ Ask: **would someone open, tag or connect it with edges on its own, or want its 
 
 Show the person the definition as JSON, with a sentence on why you chose each field and why an existing type did not fit. Register it only after they agree.
 
-Write a `description` of at most 200 Unicode code points, and, where it helps an agent choose and fill the type, `guidance` of at most 1,000 Unicode code points. The limits, and every other key a definition may hold, are on [Type definition](https://docs.marfa.so/catalog/type-definition).
+Write a `description` of at most 200 Unicode code points, so that an agent can choose the type by it. Add `guidance`, of at most 1,000 Unicode code points, only when the person asks for it. The limits, and every other key a definition may hold, are on [Type definition](https://docs.marfa.so/catalog/type-definition).
 
-`marfa_save_type` is at the instance's schema group (`<instance>/mcp/schema`), if the person has added it (the `connect` skill says how). It takes:
+`marfa_save_type` is at the instance's ordinary address, `<instance>/mcp`. If it isn't listed, the `connect` skill says what to do. It takes:
 
 - `action`: `register` or `change`
 - `id`
@@ -75,8 +75,8 @@ Write a `description` of at most 200 Unicode code points, and, where it helps an
 - `tables`
 - `parent` (only when registering)
 
-It does not take `display_hints` or `compatible_with`. On a change, an empty `guidance` string removes the guidance, and leaving `guidance` out keeps it. Adding, changing or removing guidance needs `schema.write`. An app also needs a sign-in from the last 15 minutes, or it gets `insufficient_user_authentication` (the `connect` skill says what to do). A key an app made is refused even with that permission.
+It does not take `display_hints` or `compatible_with`. On a change, an empty `guidance` string removes the guidance, and leaving `guidance` out keeps it. Adding, changing or removing guidance needs `schema.write`, which only a connection at `<instance>/mcp/admin` asks for. An app also needs a sign-in from the last 15 minutes, or it gets `insufficient_user_authentication` (the `connect` skill says what to do). A key an app made is refused even with that permission.
 
 A full definition, including display hints, can go through the command line: `marfa types scaffold` drafts one offline, and `marfa types register --file <file>` registers it. Registering needs permission to register types and write access to the type. The tool is offered while the credential may register types or holds `schema.write`.
 
-Later changes follow [Change or delete a type](https://docs.marfa.so/build/change-a-type) and [Rename a type](https://docs.marfa.so/build/rename-a-type): adding an optional field is easy, while removing a field or making one required needs more access and can affect items that already exist. With `marfa_save_type` and `action: change`, show the person the change before you send it. To move existing items to another type, use `marfa_move_items` from the same group: it previews, and starts only after the person agrees.
+Later changes follow [Change or delete a type](https://docs.marfa.so/build/change-a-type) and [Rename a type](https://docs.marfa.so/build/rename-a-type): adding an optional field is easy, while removing a field or making one required needs more access and can affect items that already exist. With `marfa_save_type` and `action: change`, show the person the change before you send it. To move existing items to another type, use `marfa_move_items`: it previews, and starts only after the person agrees.
